@@ -1,0 +1,121 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  phone     String?
+  floor     String?  // 楼层偏好，如 "7-11楼"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // 关联关系
+  preferences UserPreference?
+  orders      Order[]
+  reviews     Review[]
+  transfers   Transfer[]
+  receivedTransfers Transfer[] @relation("TransferReceiver")
+}
+
+model UserPreference {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  status     String?  // 增肌、减肥、贴秋膘、养生、随便
+  loveFoods  String?  // JSON array: ["牛肉", "猪肉", "鸡肉"]
+  avoidFoods String?  // JSON array: ["花生", "牛奶", "海鲜"]
+  taste      String?  // 口味偏好：辣、清真等
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Meal {
+  id          String   @id @default(cuid())
+  name        String
+  restaurant  String
+  ingredients String?  // JSON array of ingredients
+  calories    Int?     // 卡路里
+  price       Float
+  tags        String?  // JSON array: ["辣", "清真"]
+  imageUrl    String?
+  isAvailable Boolean  @default(true)
+  date        DateTime // 菜品日期
+  mealType    String   // breakfast, lunch, dinner
+  brand       String   // 品牌/餐厅名称
+  foods       String?  // JSON array of food items
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // 关联关系
+  orderItems OrderItem[]
+  reviews    Review[]
+}
+
+model Order {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime // 订餐日期
+  status    String   @default("pending") // pending, confirmed, cancelled, transferred
+  totalAmount Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  mealId      String
+  mealType    String   // breakfast, lunch, dinner
+  price       Float
+  isTransferred Boolean @default(false)
+  createdAt   DateTime @default(now())
+  
+  order     Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  meal      Meal       @relation(fields: [mealId], references: [id])
+  transfers Transfer[]
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  mealId    String
+  rating    Int      // 1-5 stars
+  comment   String?
+  type      String   // red or black (红榜/黑榜)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meal Meal @relation(fields: [mealId], references: [id], onDelete: Cascade)
+}
+
+model Transfer {
+  id        String   @id @default(cuid())
+  orderItemId String
+  userId    String   // 转让者
+  receiverId String? // 接收者
+  status    String   @default("available") // available, taken, expired
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  user       User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  receiver    User? @relation("TransferReceiver", fields: [receiverId], references: [id])
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id])
+}
